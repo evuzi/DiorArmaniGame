@@ -120,17 +120,42 @@ def bed(a):
     a.line([(196,308),(200,316),(194,322),(200,328)], rgb('#b8b8c0'))    # пружина
     a.poly([(262,290),(292,292),(294,322),(284,318),(278,326),(268,314),(258,312)], ramp('#1a1a14','#4a4a34','#66664a','#828262'), tex=speck(['#5a5a40','#747456'],2))
 
-def window(a):
+def _sky(sky, house, orb, moon=False, stars=False, sun=None, lit='#e8b848', pane='#141824', share=55):
+    return dict(sky=sky, house=house, orb=orb, moon=moon, stars=stars, sun=sun, lit=lit, pane=pane, share=share)
+
+SKIES = {
+    'night':   _sky(('#0c1020','#10162c','#1a2442','#2a3858'), '#0a0c14', (402,192), moon=True, stars=True),
+    'dawn':    _sky(('#4a3058','#8a5478','#d88a80','#f4b890'), '#2a2034', (360,226), sun=('#c86048','#f09060','#ffc888','#fff0c0'), share=80),
+    'morning': _sky(('#4a80b0','#80b4d8','#a8d4ec','#d0ecf8'), '#5a6478', (362,202), sun=('#c89838','#f4d058','#fff088','#fffcd0'), lit='#a8c4d8', pane='#3a4458', share=60),
+    'day':     _sky(('#2868b0','#4898e0','#6cb8f4','#a0d8ff'), '#6c7488', (388,188), sun=('#d8a828','#ffe048','#fff890','#ffffe0'), lit='#b8d8ec', pane='#465068', share=60),
+    'sunset':  _sky(('#5a1c38','#b04838','#f08838','#ffc050'), '#301820', (400,224), sun=('#a82820','#e85028','#ff8840','#ffc870'), share=70),
+    'evening': _sky(('#1a1838','#2c2858','#48407c','#6c5c98'), '#141024', (404,200), moon=True, share=40),
+}
+
+def moved(a, fn, dx, dy):
+    """Рисует предмет на отдельном слое и кладёт со сдвигом."""
+    from PIL import Image
+    tmp = Art(RW,RH); fn(tmp)
+    layer = Image.new('RGBA', (RW,RH), (0,0,0,0))
+    layer.paste(tmp.im, (dx,dy))
+    a.im.alpha_composite(layer)
+
+def window(a, p=None):
+    p = p or SKIES['night']
     a.box((352,180,428,268), ramp('#2a1a0c','#8a8070','#aaa290','#c8c0ac'))
-    def night(x,y):
-        if rnd(x,y,8) > 98 and y < 215: return rgb('#e8e8ff')
-    a.box((358,186,422,262), ramp('#0c1020','#10162c','#1a2442','#2a3858'), tex=night)
-    a.ell((402,192,414,204), ramp('#a89860','#d8c880','#f4e8a8','#fffcd8')); a.ell((406,190,418,202), ramp('#1a2442','#1a2442','#1a2442','#1a2442'))
+    def sky(x,y):
+        if p['stars'] and rnd(x,y,8) > 98 and y < 215: return rgb('#e8e8ff')
+    a.box((358,186,422,262), ramp(*p['sky']), tex=sky)
+    ox, oy = p['orb']
+    if p['moon']:
+        a.ell((ox,oy,ox+12,oy+12), ramp('#a89860','#d8c880','#f4e8a8','#fffcd8')); a.ell((ox+4,oy-2,ox+16,oy+10), ramp(*[p['sky'][2]]*4))
+    else:
+        a.ell((ox,oy,ox+14,oy+14), ramp(*p['sun']))
     for bx,bw,bh in ((358,22,34),(381,18,48),(400,22,28)):
-        a.rect(bx,262-bh,bx+bw,262,rgb('#0a0c14'))
+        a.rect(bx,262-bh,bx+bw,262,rgb(p['house']))
         for y in range(266-bh,258,7):
             for x in range(bx+3,bx+bw-2,6):
-                if rnd(x,y,12) > 55: a.rect(x,y,x+2,y+3,rgb('#e8b848'))
+                a.rect(x,y,x+2,y+3,rgb(p['lit'] if rnd(x,y,12) > p['share'] else p['pane']))
     a.rect(389,186,391,262,rgb('#aaa290')); a.rect(358,214,422,216,rgb('#aaa290'))
     a.line([(360,188),(376,206),(372,214)], rgb('#c8d8f0',160))
     a.poly([(394,228),(418,224),(420,252),(396,256)], ramp('#3a2408','#7a5a28','#9a7838','#b89850'))   # картонка в разбитом стекле
@@ -153,19 +178,27 @@ def radiator(a):
         a.box((x,278,x+6,308), ramp('#22201c','#76726a','#98948a','#b8b4a8'), rad=3, tex=speck(['#8a5a30','#98948a'],11,90))
     a.box((354,284,426,287), IRON); a.box((420,306,424,316), IRON)
 
-def tv(a):
-    a.box((372,310,432,344), DWOOD); a.box((378,316,400,338), WOOD); a.box((404,316,426,338), WOOD)
-    for x in (396,408): a.ell((x-2,325,x+2,329), ramp('#3a2808','#a08028','#d0ac48','#f0d880'))
-    for x in (374,426): a.box((x,344,x+4,350), DWOOD)
-    a.box((374,268,430,310), ramp('#140a04','#5a3418','#7c4c26','#9e6a3a'), rad=5, tex=lambda x,y: rgb('#6a401e') if (y+rnd(x//9,0))%6==0 else None)
-    a.box((379,273,415,304), IRON, rad=4)
-    a.box((382,276,412,301), ramp('#0a1210','#1c302c','#2c4842','#46665c'), rad=6)
-    a.line([(386,280),(393,280),(386,287)], rgb('#a0c8b8',150))
-    for y in (278,288): a.ell((419,y,426,y+7), ramp('#000000','#1c1c20','#38383e','#9a9aa4')); 
-    for y in range(298,306,2): a.line([(419,y),(426,y)], rgb('#1a0c04'))
-    a.line([(398,268),(382,246)], IRON[3]); a.line([(404,268),(424,248)], IRON[3]); a.ell((380,243,385,248), IRON); a.ell((422,245,427,250), IRON)
-    a.line([(392,301),(398,294),(396,288),(404,280)], rgb('#c8e0d8',160))   # трещина
-    a.poly([(376,268),(392,268),(390,276),(386,273),(381,279)], ramp('#6a5a4a','#d8ccb8','#f0e6d4','#fffaf0'))  # салфетка
+def fridge(a):
+    """Холодильник «Саратов»: ржавый, с магнитом. На нём стоит радио."""
+    white = ramp('#3a3830','#a8a696','#d0cebc','#e8e6d6')
+    rust = speck(['#8a5a30','#e8e6d6'],51,95)
+    a.box((358,252,412,342), white, rad=4, tex=rust)
+    a.line([(360,277),(410,277)], rgb('#3a3830'), 2)
+    for y0,y1 in ((260,271),(284,306)): a.box((364,y0,368,y1), IRON)
+    a.box((380,261,398,267), ramp('#1a1a20','#6a6c78','#9a9ca8','#c8cad4'))
+    a.rect(388,288,396,296,rgb('#c02830')); a.rect(390,290,394,292,rgb('#f0d880'))
+    a.poly([(376,312),(398,310),(399,326),(377,328)], ramp('#4a463c','#c8c2ac','#ece6d0','#fffcec'))
+    for y in (316,320,324): a.line([(379,y),(395,y-1)], rgb('#4a4438'))
+    for x in (361,402): a.box((x,342,x+7,348), IRON)
+
+def radio(a):
+    """Радиоприёмник на холодильнике."""
+    a.line([(399,229),(411,204)], IRON[3]); a.ell((409,201,413,205), IRON)
+    a.box((360,227,410,251), ramp('#140a04','#5a3418','#7c4c26','#9e6a3a'), rad=4)
+    a.box((364,231,386,247), ramp('#1a140c','#4a4434','#66604c','#847e68'))
+    for y in range(234,246,3): a.line([(366,y),(384,y)], rgb('#1a140c'))
+    a.box((390,231,406,238), ramp('#3a2808','#c8b070','#e8d490','#fff0b8')); a.line([(397,232),(397,237)], rgb('#c02020'))
+    for x in (390,400): a.ell((x,241,x+6,247), ramp('#000000','#1c1c20','#38383e','#9a9aa4'))
 
 def wardrobe(a):
     a.box((442,178,518,338), DWOOD)
@@ -183,22 +216,26 @@ def wardrobe(a):
     a.box((452,150,500,172), ramp('#2a1c0c','#6a4c28','#8c6a3a','#aa8850'), rad=2); a.line([(452,160),(500,160)], rgb('#3a2810')); a.rect(472,151,480,171,rgb('#b8a070'))
     a.box((480,138,506,150), ramp('#101820','#2a4054','#3c5a74','#5a7c98'), rad=3)
 
-def decor(a):
-    # коврик у кровати не чинить, часы с кукушкой, портрет, календарь
+def cuckoo(a):
     a.box((288,170,308,194), WOOD); a.poly([(284,172),(298,158),(312,172)], DWOOD)
     a.ell((292,174,304,186), ramp('#2a1a0c','#c8c0a8','#e8e0c8','#fffae8')); a.line([(298,180),(298,176)], rgb('#181008')); a.line([(298,180),(302,182)], rgb('#181008'))
     for x,l in ((294,20),(303,30)): a.line([(x,194),(x,194+l)], IRON[2]); a.ell((x-3,194+l,x+3,204+l), IRON)
     a.ell((294,160,302,167), ramp('#2a1808','#8a6a30','#b08c48','#d8b870'))
+
+def calendar(a):
     a.box((330,196,348,226), ramp('#3a2a18','#c8c0a0','#e4dcc0','#f4eed8')); a.rect(332,198,346,206,rgb('#a03020'))
     for y in range(209,224,3):
         for x in range(333,346,3): a.put(x,y,rgb('#3a3028'))
     a.line([(338,214),(343,219)], rgb('#c02020')); a.line([(343,214),(338,219)], rgb('#c02020'))
-    a.box((84,196,120,236), ramp('#3a2408','#8a6820','#b89030','#e0bc58'))
-    a.box((89,201,115,231), ramp('#1a140c','#4a4434','#66604c','#847e68'))
-    a.ell((96,205,108,219), ramp('#2a2018','#8a7a60','#aa987a','#c4b294')); a.ell((92,219,112,240), ramp('#101010','#202028','#30303a','#484854'))
-    a.rect(89,232,115,236,rgb('#b89030'))
-    for x in (98,104): a.put(x,211,rgb('#100808'))
-    a.line([(97,215),(100,213),(102,215),(104,213),(107,215)], rgb('#2a1a10'), 2)
+
+def decor(a):
+    moved(a, cuckoo, -166, 4); moved(a, calendar, -90, -46)
+    a.box((196,146,232,186), ramp('#3a2408','#8a6820','#b89030','#e0bc58'))
+    a.box((201,151,227,181), ramp('#1a140c','#4a4434','#66604c','#847e68'))
+    a.ell((208,155,220,169), ramp('#2a2018','#8a7a60','#aa987a','#c4b294')); a.ell((204,169,224,190), ramp('#101010','#202028','#30303a','#484854'))
+    a.rect(201,182,227,186,rgb('#b89030'))
+    for x in (210,216): a.put(x,161,rgb('#100808'))
+    a.line([(209,165),(212,163),(214,165),(216,163),(219,165)], rgb('#2a1a10'), 2)
     # розетка с проводом, выключатель
     a.box((536,262,548,274), CLOTH); a.put(540,267,rgb('#101010')); a.put(544,267,rgb('#101010'))
     a.line([(542,272),(536,290),(544,300),(532,314),(520,330),(498,348),(470,346),(432,336)], rgb('#141414'))
@@ -253,10 +290,309 @@ def lamp(a):
     for k in (262,273): a.put(k,203,rgb('#201008'))
     a.line([(330,146),(332,162),(326,170)], rgb('#14100c'))   # торчащий провод
 
-def room():
+def door(a):
+    a.box((54,176,112,318), DWOOD)
+    grain = lambda x,y: rgb('#4a2c1a') if (x*5 + rnd(x//2,y//19,41)) % 11 == 0 else None
+    a.box((59,181,107,315), ramp('#160a06','#4a2c1a','#66422a','#86603e'), tex=grain)
+    for y0,y1 in ((188,236),(246,306)):
+        a.box((65,y0,101,y1), ramp('#1e0f08','#3c2414','#543420','#7a5434'), rad=2, tex=grain)
+    a.ell((96,240,104,248), ramp('#3a2808','#a08028','#e0bc50','#fff0a0'))
+    a.rect(98,252,100,256,rgb('#100804'))
+    a.ell((80,196,86,202), IRON)
+    a.poly([(69,212),(95,210),(96,230),(70,232)], ramp('#4a463c','#c8c2ac','#ece6d0','#fffcec'))
+    for y in (216,221,226): a.line([(73,y),(91,y-1)], rgb('#4a4438'))
+    a.put(82,212,rgb('#c02020')); a.put(83,212,rgb('#c02020'))
+    a.box((62,318,104,324), ramp('#1a140a','#4a3c20','#6a5830','#8a7444'), tex=speck(['#8a7444','#3a3018'],42,80))
+
+def store():
+    """Торговый зал: полки, ценники, лампы, кафель. Без чужих логотипов и вывесок."""
     a = Art(RW,RH)
-    wall(a); floor(a); carpet(a); decor(a); window(a); radiator(a); bed(a); tv(a); wardrobe(a); trash(a); lamp(a)
-    a.save(os.path.join(OUT,'room','apartment.png'))
+    for y in range(315):
+        for x in range(RW): a.put(x,y,rgb('#c9d3d6' if (x//40+y//40)%2==0 else '#c2ccd0'))
+    a.rect(0,0,RW,150,rgb('#7e8c94')); a.rect(0,150,RW,156,rgb('#2a4ca4')); a.rect(0,157,RW,159,rgb('#f4c428'))
+    for x in (90,260,430):
+        a.box((x,120,x+110,134), ramp('#4a5058','#d8e0e4','#ffffff','#ffffff'))
+    goods = ['#c83830','#e8a020','#3c8c48','#2c64b0','#8c3c90','#d8d0b0','#b86028']
+    for sx in (20,180,340,500):
+        a.box((sx,176,sx+132,314), ramp('#1c2026','#59626c','#737d88','#9aa4ae'))
+        for row,y in enumerate((208,244,280,312)):
+            x = sx+6
+            k = 0
+            while x < sx+120:
+                c = goods[rnd(sx+k, row, 50)%len(goods)]; w = 8+rnd(x,row,51)%8; h = 16+rnd(x,row,52)%12
+                kind = rnd(x,row,53)%3
+                base = ramp('#1a1210', c, c, '#ffffff')
+                if kind == 0: a.box((x,y-h,x+w,y-3), base)
+                elif kind == 1: a.box((x,y-h+6,x+w,y-3), base, rad=4); a.box((x+w//2-2,y-h,x+w//2+2,y-h+7), base)
+                else: a.ell((x,y-h+4,x+w,y-3), base)
+                a.rect(x+2,y-h//2-2,x+w-2,y-h//2,rgb('#f4ecd8'))
+                x += w+2; k += 1
+            a.box((sx+2,y-3,sx+130,y+3), ramp('#1c2026','#9aa4ae','#c4ccd4','#eef2f6'))
+            for tx in range(sx+14,sx+124,34): a.rect(tx,y-2,tx+12,y+2,rgb('#ffe14a')); a.rect(tx+3,y,tx+8,y,rgb('#201808'))
+    for y in range(315,RH):
+        for x in range(RW):
+            px = int((x-320)*240/(y-135))
+            c = '#b8b2a4' if ((px//44) + int((y-315)**0.8//7))%2 else '#a8a294'
+            if px % 44 == 0: c = '#7c776c'
+            if rnd(x,y,54) > 97: c = '#8c8678'
+            a.put(x,y,rgb(c))
+    a.rect(0,315,RW,317,rgb('#4a463e'))
+    a.save(os.path.join(OUT,'room','store.png'))
+    # прилавок с кассой рисуется поверх ног Влада
+    c = Art(RW,RH)
+    c.box((160,344,440,356), ramp('#20242c','#8a949e','#b4bec8','#e8eef4'))
+    c.box((166,356,434,420), ramp('#0a1438','#1c3474','#2a4ca4','#4c74d0'))
+    c.rect(168,366,432,370,rgb('#f4c428'))
+    for x in (230,300,370): c.line([(x,374),(x,416)], rgb('#16285c'))
+    c.box((352,336,428,345), ramp('#08080c','#22222a','#32323c','#585866'), tex=lambda x,y: rgb('#141418') if x%9==0 else None)
+    c.box((188,318,232,344), ramp('#14161c','#3a404a','#545c68','#808a98'), rad=2)
+    c.box((192,304,226,320), ramp('#08080c','#14301c','#1e4a2c','#3c8c58'))
+    for y in (308,312,316): c.line([(196,y),(214,y)], rgb('#80ffa0'))
+    for i in range(3):
+        for j in range(4): c.rect(194+j*9, 325+i*6, 199+j*9, 328+i*6, rgb('#e8e8ec'))
+    c.box((244,330,262,344), ramp('#08080c','#22222a','#32323c','#585866'), rad=3); c.rect(248,333,258,335,rgb('#e03030'))
+    c.save(os.path.join(OUT,'room','counter.png'))
+
+# ---------------- покупатели 64x120 ----------------
+def customer(n):
+    a = Art(64,120)
+    skin = ramp('#5a2f2a','#d89878','#f0bc9c','#ffd8c0')
+    coats = [('#2a1030','#5c2c68','#7c3c88','#a060ac'), ('#14201a','#2c4434','#3c5c46','#5c8064'),
+             ('#3a0c08','#90281c','#c03828','#e86850'), ('#2a1a0c','#6c4c2c','#92683c','#bc9058')]
+    coat = ramp(*coats[n])
+    pants = ramp('#0c0c14','#24283c','#343a54','#4c5474')
+    for x in (24,40):
+        a.limb([(x,82),(x,110)], [11,9], pants)
+        a.box((x-8,108,x+7,116), ramp('#0c0806','#2a1c14','#3c2a20','#5c4434'), rad=3)
+    a.poly([(20,46),(44,46),(54,56),(50,92),(14,92),(10,56)], coat)
+    for s,x in ((-1,13),(1,51)):
+        a.limb([(x,56),(x+s*3,76),(x+s*1,90)], [10,9,8], coat); a.ell((x+s*1-4,88,x+s*1+4,97), skin)
+    a.line([(32,52),(32,90)], coat[0])
+    a.ell((18,12,46,48), skin)
+    for x in (27,37): a.rect(x-1,29,x+1,31,rgb('#2a1a14')); a.line([(x-3,26),(x+3,26)], rgb('#6a4a38'))
+    a.line([(32,31),(31,36),(33,36)], skin[1]); a.line([(28,41),(36,41)], rgb('#a04448'))
+    if n == 0:      # бабушка в платке с авоськой
+        sc = ramp('#4a0808','#a02020','#d03838','#f07060')
+        a.poly([(14,28),(20,10),(32,6),(44,10),(50,28),(46,46),(44,22),(32,17),(20,22),(18,46)], sc, tex=lambda x,y: rgb('#ffffff') if (x%7,y%7)==(2,2) else None)
+        a.ell((27,43,37,51), sc)
+        for x in (27,37): a.box((x-5,26,x+5,34), ((rgb('#404048')),(0,0,0,0),(0,0,0,0),(0,0,0,0)))
+        a.ell((2,92,22,112), ramp('#3a3418','#8a7c40','#aa9a54','#ccbc74'), tex=lambda x,y: rgb('#4a4420') if (x+y)%5==0 or (x-y)%5==0 else None)
+    elif n == 1:    # дядя в кепке с усами
+        a.poly([(17,22),(20,11),(34,8),(46,13),(48,22)], ramp('#101414','#343c3c','#485252','#687474')); a.box((28,20,52,24), ramp('#101414','#283030','#343c3c','#485252'))
+        a.poly([(24,37),(32,35),(40,37),(38,40),(32,38),(26,40)], ramp('#1a100a','#4a3020','#6a4830','#8a6444'))
+    elif n == 2:    # студент в капюшоне и наушниках
+        a.poly([(15,30),(18,14),(32,8),(46,14),(49,30),(45,44),(43,20),(32,15),(21,20),(19,44)], coat)
+        a.line([(20,20),(32,12),(44,20)], rgb('#e8e8ee'), 3)
+        for x in (19,45): a.box((x-4,24,x+4,36), ramp('#101014','#c8c8d0','#eeeef4','#ffffff'), rad=3)
+        a.box((22,66,42,80), coat)
+    else:           # дама с высокой причёской
+        hair = ramp('#2a1404','#8a4c14','#b86c20','#e09840')
+        a.ell((16,0,48,24), hair); a.poly([(16,30),(16,16),(32,10),(48,16),(48,30),(44,24),(32,19),(20,24)], hair)
+        fur = ramp('#2a2018','#8a785c','#ac9878','#d0bc9c')
+        a.poly([(17,44),(32,52),(47,44),(52,54),(32,62),(12,54)], fur, tex=lambda x,y: fur[3] if rnd(x,y,60)>70 else None)
+        for x in (19,45): a.ell((x-2,34,x+2,39), ramp('#5a3a08','#b8861c','#f0c040','#fff0a0'))
+    a.save(os.path.join(OUT,'room','customer%d.png'%n))
+
+def f_milk(a):
+    a.poly([(9,9),(16,4),(23,9),(23,29),(9,29)], ramp('#1c3448','#c8d8e8','#f0f6ff','#ffffff'))
+    a.rect(10,16,22,24,rgb('#2c70c8')); a.ell((13,17,19,23), ramp('#1c3448','#e8f0ff','#ffffff','#ffffff')); a.line([(9,9),(23,9)], rgb('#1c3448'))
+def f_sausage(a):
+    plate(a); a.box((3,13,28,23), ramp('#3a0c10','#a03c44','#c85860','#ee8a8c'), rad=5)
+    a.ell((21,13,29,23), ramp('#3a0c10','#d87880','#f09c9c','#ffc4c0'))
+    for x,y in ((24,16),(26,19),(23,20)): a.put(x,y,rgb('#fff0e0'))
+    for x in (8,13): a.line([(x,14),(x,22)], rgb('#e8d8a0'))
+def f_mayo(a):
+    a.poly([(9,10),(23,10),(25,28),(7,28)], ramp('#4a4420','#e0d8a8','#fff8d0','#ffffff'))
+    a.box((12,3,20,10), ramp('#3a0408','#8a1420','#c02830','#f06060'))
+    a.rect(9,16,23,23,rgb('#3c8c48')); a.ell((12,16,20,23), ramp('#4a4420','#f0e8b8','#fff8d0','#ffffff'))
+
+def rat_art():
+    """Магазинная крыса (2 кадра по 40x22) и значок сырой крысы."""
+    a = Art(80,22)
+    fur = ramp('#1c1818','#5c5450','#7c726c','#a29890'); pink = ramp('#5a2a2a','#c87878','#e8a0a0','#ffc8c8')
+    for f in (0,1):
+        o = f*40
+        a.line([(o+9,13),(o+4,14+f),(o+1,10-f*3),(o+3,6-f*2)], pink[1], 2)
+        for x,d in ((13,-1),(18,1),(25,-1),(29,1)):
+            a.line([(o+x,15),(o+x+(3 if (f==0)==(d>0) else -2),20)], pink[1], 2)
+        a.ell((o+7,5,o+30,18), fur, tex=lambda x,y: fur[1] if rnd(x,y,70)>80 else None)
+        a.poly([(o+25,6),(o+33,8),(o+39,13),(o+33,16),(o+26,16)], fur)
+        a.ell((o+25,1,o+32,9), pink)
+        a.rect(o+33,10,o+34,11,rgb('#100404')); a.put(o+33,10,rgb('#ffffff')); a.rect(o+38,12,o+39,13,pink[2])
+        a.line([(o+36,14),(o+39,18)], rgb('#e8e0d8'))
+    a.save(os.path.join(OUT,'room','rat.png'))
+    i = Art(32,32)
+    i.paste(Art(32,32),0,0)
+    sub = a.im.crop((0,0,40,22)).crop((0,0,40,22))
+    from PIL import Image
+    i.im.alpha_composite(sub.crop((4,0,40,22)).resize((32,20), Image.NEAREST), (0,7))
+    i.save(os.path.join(OUT,'items','item_rawrat.png'))
+
+def teen(n):
+    """Подросток с телефоном, 64x120."""
+    a = Art(64,120)
+    skin = ramp('#5a2f2a','#d89878','#f0bc9c','#ffd8c0')
+    hood = ramp(*[('#0c2418','#1e6a44','#2c9460','#58c488'),('#24103c','#54309c','#7448c8','#a478f0')][n])
+    pants = ramp('#101014','#34343e','#4a4a58','#6a6a7c')
+    for x in (25,39):
+        a.limb([(x,80),(x,110)], [12,10], pants)
+        a.box((x-8,108,x+8,117), ramp('#303038','#c8c8d0','#f0f0f6','#ffffff'), rad=4)
+    a.poly([(21,46),(43,46),(52,56),(49,86),(15,86),(12,56)], hood)
+    a.box((22,68,42,79), hood)
+    a.ell((19,14,45,48), skin)
+    for x in (27,37): a.rect(x-1,29,x+1,31,rgb('#1c1010')); a.line([(x-3,25),(x+3,24 if x<32 else 26)], rgb('#5a3a28'))
+    a.line([(27,39),(30,42),(36,41),(38,38)], rgb('#8a3040'), 2)        # ухмылка
+    if n == 0:
+        cap = ramp('#3a0808','#a01c1c','#d02c2c','#f06458')
+        a.poly([(17,24),(20,12),(32,8),(44,12),(47,24),(32,19)], cap); a.box((8,19,22,24), cap, rad=2)
+    else:
+        hair = ramp('#2a1c04','#a87c1c','#d8a828','#f8d860')
+        a.poly([(16,30),(17,13),(30,7),(45,11),(49,30),(43,20),(36,25),(30,17),(22,24)], hair)
+    # руки с телефоном перед собой
+    for s,x in ((-1,15),(1,49)): a.limb([(x,56),(x+s*3,68),(32+s*11,62)], [10,9,8], hood)
+    a.box((22,48,42,62), ramp('#000000','#101018','#22222e','#484860'), rad=2)
+    a.ell((24,50,29,55), ramp('#000000','#1c3048','#2c5070','#88c0f0')); a.put(38,51,rgb('#ff3030')); a.put(39,51,rgb('#ff3030'))
+    for x in (22,42): a.ell((x-4,57,x+4,65), skin)
+    a.save(os.path.join(OUT,'room','teen%d.png'%n))
+
+def guest(n):
+    """Гости из приложения: взрослые парни, рисуются 64x120 и увеличиваются до 80x150."""
+    a = Art(64,120)
+    skin = ramp('#5a2f2a','#d89878','#f0bc9c','#ffd8c0')
+    top = ramp(*[('#08080c','#1c1c24','#2c2c38','#484858'),('#4a2408','#b86820','#e08c30','#ffb860'),('#08282c','#186470','#24909c','#58c4cc')][n])
+    pants = ramp('#0c0c14','#24283c','#343a54','#4c5474')
+    wide = 6 if n == 1 else 0
+    for x in (24,40):
+        a.limb([(x,80),(x,110)], [12,10], pants)
+        a.box((x-8,108,x+8,117), ramp('#202028','#b8b8c0','#e8e8f0','#ffffff'), rad=4)
+        if n == 0:
+            a.line([(x-4,84),(x-4,108)], rgb('#f4f4fa')); a.line([(x+3,84),(x+3,108)], rgb('#f4f4fa'))
+    a.poly([(20-wide//2,46),(44+wide//2,46),(54+wide,56),(50+wide,88),(14-wide,88),(10-wide,56)], top)
+    for s,x in ((-1,13-wide),(1,51+wide)):
+        a.limb([(x,56),(x+s*3,74),(x+s*1,88)], [10,9,8], top); a.ell((x+s*1-4,86,x+s*1+4,95), skin)
+    a.ell((18-wide//3,12,46+wide//3,49), skin)
+    for x in (27,37): a.rect(x-1,29,x+1,31,rgb('#1c1010')); a.line([(x-3,25),(x+3,25)], rgb('#4a2c1c'))
+    a.line([(32,31),(31,36),(33,36)], skin[1])
+    a.line([(26,40),(29,43),(35,43),(38,40)], rgb('#8a3040'), 2)
+    if n == 0:        # Ваня Ёпта: кепка-восьмиклинка, полоски, щетина, семечка
+        cap = ramp('#101010','#34343a','#4a4a54','#6c6c78')
+        a.poly([(16,22),(19,11),(34,7),(47,13),(48,22)], cap); a.box((26,19,52,24), cap, rad=2)
+        a.line([(32,50),(32,86)], rgb('#c8c8d0'), 1)
+        for x in range(24,42,2): a.put(x,45,rgb('#a87860')); a.put(x+1,47,rgb('#a87860'))
+        a.ell((36,41,39,45), ramp('#000000','#101010','#282828','#585858'))
+    elif n == 1:      # Жора Пельмень: румяный, лысина, фартук с пельменем
+        hair = ramp('#2a1404','#6a3c14','#8c5420','#b87834')
+        for x in (14,44): a.ell((x,22,x+6,34), hair)
+        a.line([(26,15),(32,13),(38,15)], skin[3], 2)
+        for x in (23,41): a.ell((x-3,35,x+3,39), ((rgb('#e88478')),(rgb('#e88478')),(rgb('#e88478')),(rgb('#f4a498'))), outline=False)
+        a.box((20,60,44,90), ramp('#4a4a50','#d8d8e0','#f8f8fc','#ffffff'), rad=3)
+        a.poly([(27,76),(29,70),(32,68),(36,70),(38,76),(32,79)], ramp('#6a5a30','#d0c088','#ece0ac','#fffad8'))
+    else:             # Стасик Вай-Фай: очки, кудри, свитер со значком сети
+        hair = ramp('#1c0c04','#4a2410','#6c3818','#985828')
+        for x,y in ((17,16),(23,9),(31,7),(39,9),(44,16),(17,25),(45,25)): a.ell((x-6,y-4,x+6,y+8), hair)
+        for x in (27,37): a.box((x-5,25,x+5,35), ((rgb('#181820')),(0,0,0,0),(0,0,0,0),(0,0,0,0)))
+        a.line([(31,29),(33,29)], rgb('#181820'))
+        for r in (10,6,2): a.line([(32-r,70-r//2),(32,70-r),(32+r,70-r//2)], rgb('#f4f4ff'))
+        a.rect(31,72,33,74,rgb('#f4f4ff'))
+    from PIL import Image
+    a.im.resize((80,150), Image.NEAREST).save(os.path.join(OUT,'room','guest%d.png'%n))
+
+def phone_icons():
+    a = Art(32,32)
+    a.box((1,1,30,30), ramp('#3a1c04','#c86810','#f08c20','#ffb860'), rad=6)
+    a.box((8,9,23,23), ramp('#2a1a08','#b89868','#dcc08c','#f4e0b0')); a.line([(8,14),(23,14)], rgb('#8a6a40'))
+    a.line([(12,9),(13,5),(18,5),(19,9)], rgb('#ffffff'), 2); a.line([(11,19),(20,19)], rgb('#c02830'), 2)
+    a.save(os.path.join(OUT,'items','app_delivery.png'))
+    a = Art(32,32)
+    a.box((1,1,30,30), ramp('#2a0c3a','#7a2c9a','#9c44c0','#c880e8'), rad=6)
+    for x in (10,21):
+        a.ell((x-4,7,x+4,15), ramp('#4a2a10','#e0a878','#f4c8a0','#ffe4c8'))
+        a.poly([(x-7,25),(x-5,17),(x+5,17),(x+7,25)], ramp('#101828','#2c5890','#3c78c0','#70a8e8'))
+    a.save(os.path.join(OUT,'items','app_dating.png'))
+    a = Art(32,32)
+    a.box((1,1,30,30), ramp('#0c466e','#1c84c4','#2aa0e0','#6cc4f0'), rad=7)
+    a.poly([(6,15),(25,7),(21,25),(15,20),(12,23),(12,18)], ramp('#0c466e','#d8ecf8','#ffffff','#ffffff'))
+    a.save(os.path.join(OUT,'items','app_telegram.png'))
+
+def work_art():
+    rat_art()
+    phone_icons()
+    for n in (0,1,2): guest(n)
+    for n in (0,1): teen(n)
+    store()
+    for n in range(4): customer(n)
+    for n in ('milk','sausage','mayo'):
+        a = Art(32,32); globals()['f_'+n](a); a.save(os.path.join(OUT,'items','goods_'+n+'.png'))
+
+def tinsel(a, pts, col, seed=0):
+    """Мишура: пушистая полоска вдоль ломаной."""
+    light, dark = rgb(col[0]), rgb(col[1])
+    for (x0,y0),(x1,y1) in zip(pts, pts[1:]):
+        n = int(max(abs(x1-x0), abs(y1-y0))) or 1
+        for i in range(n+1):
+            x, y = x0+(x1-x0)*i/n, y0+(y1-y0)*i/n
+            a.put(x, y, dark)
+            if i % 2 == 0:
+                dy = rnd(int(x), int(y), seed)%5 - 2
+                a.line([(x, y), (x + rnd(int(x), int(y), seed+1)%5 - 2, y + dy*2)], light if rnd(int(x),int(y),seed+2)>40 else dark)
+
+GOLD_T, RED_T, SILVER_T, GREEN_T = ('#ffd860','#a87810'), ('#ff6060','#901818'), ('#e8f0ff','#7880a0'), ('#60d070','#1c6c2c')
+
+def poor_tree(a):
+    """Бедная ёлка: пара облезлых веток в ведре, четыре шарика и кривая звезда."""
+    pail = ramp('#20242c','#6a7080','#8e96a6','#c0c8d6')
+    a.poly([(131,372),(163,372),(159,398),(135,398)], pail); a.line([(132,377),(162,377)], rgb('#4a5060'))
+    a.rect(137,385,140,392,rgb('#8a5a30'))
+    a.limb([(147,373),(146,340),(149,308)], [5,4,2], DWOOD)
+    needle = (rgb('#1e5a2c'), rgb('#2e7a3a'), rgb('#4a9848'))
+    for y,l,r in ((318,11,8),(330,7,17),(342,22,12),(353,14,25),(364,27,9)):     # ветки разной длины
+        for side,n in ((-1,l),(1,r)):
+            for i in range(n):
+                x, by = 147+side*i, y + i*i//60 + i//4
+                a.put(x, by, rgb('#4a2c1a'))
+                if i > 2:
+                    for k in range(3):
+                        if rnd(x, by, k) > 35: a.put(x + rnd(x,by,k+3)%3 - 1, by + 1 + k + rnd(x,by,k+6)%2, needle[rnd(x,by,k+9)%3])
+                        if rnd(x, by, k+12) > 65: a.put(x, by - 1 - k, needle[2])
+    for x,y,c in ((133,354,('#3a0408','#a01820','#e03038','#ff8888')),(166,361,('#08204a','#2058b0','#3880e0','#90c0ff')),
+                  (158,336,('#4a3408','#b8861c','#f0c040','#fff0a0'))):
+        a.line([(x+3,y-3),(x+3,y)], rgb('#c8c8d0')); a.ell((x,y,x+7,y+7), ramp(*c)); a.put(x+2,y+2,rgb('#ffffff'))
+    a.poly([(137,370),(141,366),(143,372),(139,374)], ramp('#3a0408','#a01820','#e03038','#ff8888'))      # разбитый шарик
+    a.poly([(150,296),(153,305),(162,305),(154,309),(158,318),(149,311),(141,315),(146,307),(140,301),(147,303)], ramp('#4a4a58','#a8b0c0','#e0e6f0','#ffffff'))
+    tinsel(a, [(141,330),(156,338),(139,349),(160,358),(131,366)], SILVER_T, 5)
+
+def new_year(a):
+    """Мишура по всей комнате."""
+    tinsel(a, [(158,262),(185,274),(212,263),(240,276),(272,263)], GOLD_T, 1)          # под ковром
+    tinsel(a, [(114,178),(96,186),(83,178),(66,188),(52,178)], RED_T, 2)               # над дверью
+    tinsel(a, [(128,296),(160,308),(200,297),(245,310),(292,298)], GREEN_T, 3)         # кровать
+    tinsel(a, [(416,192),(435,205),(456,194),(478,207),(498,192)], SILVER_T, 4)        # шкаф
+    tinsel(a, [(358,262),(372,272),(386,263),(400,274),(412,262)], RED_T, 6)           # холодильник
+    tinsel(a, [(308,232),(330,240),(356,233),(380,241),(402,232)], GOLD_T, 7)          # подоконник
+
+def _room(sky):
+    a = Art(RW,RH)
+    wall(a); floor(a); carpet(a); decor(a)
+    moved(a, lambda t: window(t, SKIES[sky]), -34, -34)
+    bed(a); fridge(a); radio(a)
+    moved(a, wardrobe, -24, 0)                  # шкаф сдвинут влево, чтобы всегда был виден
+    door(a); trash(a); lamp(a)
+    new_year(a); poor_tree(a)
+    return a
+
+def room():
+    base = _room('night')
+    base.save(os.path.join(OUT,'room','apartment.png'))
+    from PIL import Image, ImageChops
+    night = base.im.convert('RGBA')
+    for name in SKIES:
+        if name == 'night': continue
+        other = _room(name).im.convert('RGBA')
+        r,g,b,_ = ImageChops.difference(night, other).split()
+        mask = ImageChops.lighter(ImageChops.lighter(r,g),b).point(lambda v: 255 if v else 0)
+        layer = Image.new('RGBA', (RW,RH), (0,0,0,0))
+        layer.paste(other, (0,0), mask)
+        layer.save(os.path.join(OUT,'room','sky_%s.png' % name))
 
 def blanket():
     a = Art(RW,RH)
@@ -442,5 +778,5 @@ def icons():
 
 def build():
     for d in ('room','items'): os.makedirs(os.path.join(OUT,d), exist_ok=True)
-    room(); blanket(); roach(); icons(); fungus_pot()
+    room(); blanket(); roach(); icons(); fungus_pot(); work_art()
 if __name__ == '__main__': build()

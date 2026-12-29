@@ -32,13 +32,15 @@ def buy(game, oid):
     game.commit()
     return True
 
-def panel(game):
-    """Карточки для окна «Шкаф»."""
+def panel(game, shop=False):
+    """Карточки: в шкафу то, что куплено; в магазине за дверью — остальное."""
     s, ui = game.state, game.ui
     cards = []
     for o in data.OUTFITS:
         oid, on = o['id'], s['outfit'] == o['id']
         owned = oid in s['owned']
+        if owned == shop:
+            continue
         def press(oid=oid, owned=owned):
             if (owned or buy(game, oid)) and wear(game, oid):
                 ui.close()
@@ -51,4 +53,6 @@ def panel(game):
         sheet = assets.image('clothes/' + oid)
         picture = sheet.subsurface((0, 0, 96, 168))
         cards.append({'title': o['name'], 'text': o['desc'], 'picture': picture, 'buttons': [button], 'selected': on})
-    return 'Влад переодевается мгновенно. Моется — никогда.', cards
+    if shop:
+        return 'Обновки сразу на Владе и остаются в шкафу.' if cards else 'Всё скуплено. Продавец плачет от счастья.', cards
+    return 'Новая одежда продаётся в магазине: выйди через дверь.', cards

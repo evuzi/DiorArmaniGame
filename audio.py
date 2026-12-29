@@ -1,13 +1,12 @@
-"""Музыка и звуки синтезируются на лету, без аудиофайлов."""
+"""Музыка на радио (две песни из assets/music); короткие звуки синтезируются на лету."""
+import os
 from array import array
 import pygame
+from . import assets
 
-RATE = 22050
-BASS = [45,45,50,50,52,52,45,45, 41,41,48,48,52,52,45,45]
-MEL = [69,0,72,71,69,0, 76,0,0,72,0,0, 74,0,77,76,74,0, 69,0,0,0,0,0,
-       68,0,71,74,76,0, 77,76,74,71,0,0, 72,0,76,72,69,0, 69,0,0,0,0,0,
-       65,0,69,72,77,0, 76,0,0,69,0,0, 67,0,72,76,79,0, 76,0,72,0,0,0,
-       71,0,74,71,68,0, 76,0,74,71,0,0, 69,71,72,74,76,0, 69,0,0,0,0,0]
+RATE = 44100
+TRACKS = [('theme.mp3', 'Мояшкин'), ('pixi.mp3', 'I love Пикси')]
+VOICES = ('invite', 'bomber')        # присланные звуки: громче и приглушают музыку
 # имя: [(частота, начало, длительность, волна, конечная частота)]
 SFX = {
     'click': [(660,0,.06,'sq',0)], 'coin': [(988,0,.07,'sq',0),(1319,.07,.16,'sq',0)],
@@ -17,9 +16,6 @@ SFX = {
     'poke': [(420,0,.08,'tri',720)], 'sleep': [(523,0,.25,'tri',0),(392,.25,.25,'tri',0),(262,.5,.5,'tri',0)],
     'squeak': [(1500,0,.07,'sq',2300),(1700,.09,.06,'sq',2400)], 'hit': [(300,0,.08,'sq',80)],
 }
-
-def hz(n):
-    return 440 * 2 ** ((n - 69) / 12)
 
 def _tone(buf, freq, start, dur, wave, vol, slide=0):
     a, n = int(start * RATE), int(dur * RATE)
@@ -49,50 +45,68 @@ def _sound(buf):
 
 class Audio:
     def __init__(self, options):
-        self.opt, self.ok, self.sfx, self.music = options, False, {}, None
+        self.opt, self.ok, self.sfx = options, False, {}
+        self.music, self.playing = False, False
+        self.ducked, self.track = 0, -1
         try:
-            pygame.mixer.init(RATE, -16, 1, 512, allowedchanges=0)
+            pygame.mixer.init(RATE, -16, 2, 1024, allowedchanges=0)
             for name, notes in SFX.items():
                 length = max(s + d for _, s, d, _, _ in notes) + .03
                 buf = [0.0] * int(length * RATE)
                 for f, s, d, w, sl in notes:
                     _tone(buf, f, s, d, w, .35, sl)
                 self.sfx[name] = _sound(buf)
-            self.music = _sound(self._melody())
-            self.channel = pygame.mixer.Channel(0)
-            pygame.mixer.set_reserved(1)
             self.ok = True
-            self.apply()
+            for name in VOICES:
+                try:
+                    self.sfx[name] = pygame.mixer.Sound(os.path.join(assets.ROOT, 'music', name + '.ogg'))
+                except pygame.error:
+                    pass
         except pygame.error:
-            pass                      # нет звукового устройства: играем молча
+            return                    # нет звукового устройства: играем молча
+        self.apply()
 
-    def _melody(self):
-        step = .21
-        buf = [0.0] * int(len(MEL) * step * RATE)
-        for i in range(len(MEL)):
-            bar, k, t = (i // 6) % 16, i % 6, i * step
-            if k == 0:
-                _tone(buf, hz(BASS[bar]), t, .34, 'tri', .5)
-            if k in (2, 4):
-                _tone(buf, hz(BASS[bar] + 15), t, .14, 'sq', .06)
-                _tone(buf, hz(BASS[bar] + 19), t, .14, 'sq', .06)
-            if MEL[i]:
-                _tone(buf, hz(MEL[i]), t, .3, 'sq', .11)
-        return buf
+    def _load(self, track):
+        self.track, self.playing = track, False
+        try:
+            pygame.mixer.music.load(os.path.join(assets.ROOT, 'music', TRACKS[track][0]))
+            self.music = True
+        except pygame.error:
+            self.music = False        # файл песни не читается: остаются только звуки
 
     def apply(self):
         if not self.ok:
             return
         v = self.opt['volume'] / 10
-        for s in self.sfx.values():
-            s.set_volume(v * .5)
-        self.music.set_volume(v * .35)
+        for name, s in self.sfx.items():
+            s.set_volume(v if name in VOICES else v * .5)
+        if self.track != self.opt['track']:
+            self._load(self.opt['track'])
+        if not self.music:
+            return
+        pygame.mixer.music.set_volume(self.opt['radio'] / 10 * (.1 if self.ducked > 0 else .5))
         if self.opt['music']:
-            if not self.channel.get_busy():
-                self.channel.play(self.music, loops=-1)
-        else:
-            self.channel.stop()
+            if not self.playing:
+                pygame.mixer.music.play(loops=-1)
+                self.playing = True
+            else:
+                pygame.mixer.music.unpause()
+        elif self.playing:
+            pygame.mixer.music.pause()
 
     def play(self, name):
-        if self.ok and self.opt['sound']:
+        if self.ok and self.opt['sound'] and name in self.sfx:
+            if name in VOICES:
+                for other in VOICES:
+                    if other in self.sfx:
+                        self.sfx[other].stop()
             self.sfx[name].play()
+            if name in VOICES:                    # приглушаем музыку, чтобы было слышно
+                self.ducked = self.sfx[name].get_length() * 1000 + 200
+                self.apply()
+
+    def update(self, dt):
+        if self.ducked > 0:
+            self.ducked -= dt
+            if self.ducked <= 0:
+                self.apply()

@@ -1,4 +1,4 @@
-"""Квартира: фон, лампа, телевизор, тараканы, мухи, темнота сна. Ремонт не предусмотрен."""
+"""Квартира: фон, лампа, радио, тараканы, мухи, темнота сна. Ремонт не предусмотрен."""
 import math, random
 import pygame
 from . import assets
@@ -52,6 +52,7 @@ class Apartment:
         self.t = self.dark = self.flicker = self.zt = 0
         self.z = []
         self.gloom = self.glow = self.moon = None
+        self.glow_bulb = self.sky_mask = None
 
     def update(self, dt, sleeping):
         self.t += dt
@@ -84,9 +85,62 @@ class Apartment:
         for r in self.roaches:
             img = r.image()
             world.blit(img, img.get_rect(center=(int(r.x), int(r.y))))
-        n = int(self.t // 120)
-        for i in range(14):
-            world.fill((150, 190, 185), (384 + (n * 7 + i * 13) % 26, 278 + (n * 11 + i * 5) % 21, 2, 1))
+
+    def radio(self, world):
+        """Пока играет музыка: ноты, огоньки и волны от динамика."""
+        beat = int(self.t // 240)
+        for i in range(4):
+            h = 2 + (beat * (i + 3) + i * 5) % 6
+            world.fill((110, 240, 120), (391 + i * 4, 238 - h, 2, h))
+        for i in range(3):
+            if (beat + i) % 3 == 0:
+                pygame.draw.arc(world, (255, 232, 150), (362 - i * 4, 228 - i * 4, 26 + i * 8, 22 + i * 8), 1.8, 4.4, 2)
+        for i in range(3):
+            k = (self.t / 1800 + i / 3) % 1
+            x = int(372 + i * 12 + math.sin(k * 7 + i) * 7)
+            y = int(224 - k * 46)
+            color = ((255, 224, 110), (140, 220, 255), (255, 150, 200))[i]
+            world.fill((20, 12, 10), (x - 1, y + 5, 7, 6)); world.fill(color, (x, y + 6, 5, 4))
+            world.fill(color, (x + 4, y - 3, 2, 10)); world.fill(color, (x + 6, y - 3, 3, 3))
+
+    def garland(self, world):
+        """Гирлянда под потолком и огоньки на ёлке."""
+        colors = ((255, 70, 70), (90, 230, 110), (255, 220, 80), (90, 170, 255))
+        beat = int(self.t // 450)
+        bulbs = []
+        for x0 in range(20, 560, 90):
+            pts = [(x0 + i * 9, 160 + round(math.sin(i / 10 * math.pi) * 13)) for i in range(11)]
+            pygame.draw.lines(world, (20, 30, 18), False, pts)
+            bulbs += pts[1::3]
+        bulbs += [(139, 327), (156, 345), (137, 362), (158, 367)]
+        for i, (x, y) in enumerate(bulbs):
+            color = colors[i % 4]
+            if (i + beat) % 3:
+                if self.glow_bulb is None:
+                    self.glow_bulb = {}
+                if color not in self.glow_bulb:
+                    self.glow_bulb[color] = _radial(9, color, 90, 0)
+                world.blit(self.glow_bulb[color], (x - 9, y - 6))
+            else:
+                color = tuple(c // 3 for c in color)
+            world.fill((30, 24, 16), (x - 1, y, 3, 2))
+            world.fill(color, (x - 2, y + 2, 5, 5))
+
+    def snow(self, world):
+        """Снег за окном идёт всегда: рисуется только там, где на картинке небо."""
+        area = pygame.Rect(322, 150, 70, 82)
+        if self.sky_mask is None:
+            sky = assets.image('room/sky_day').subsurface(area)
+            self.sky_mask = pygame.mask.from_surface(sky, 1).to_surface(setcolor=(255, 255, 255, 255), unsetcolor=(0, 0, 0, 0))
+        layer = pygame.Surface(area.size, pygame.SRCALPHA)
+        for i in range(70):
+            speed = 9 + i % 5 * 4
+            y = (i * 37 + self.t * speed / 1000) % (area.h + 4) - 2
+            x = (i * 53 + math.sin(self.t / 900 + i) * 4) % area.w
+            big = 2 if i % 7 == 0 else 1
+            layer.fill((250, 252, 255, 255 if i % 3 else 190), (int(x), int(y), big, big))
+        layer.blit(self.sky_mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        world.blit(layer, area)
 
     def flies(self, world, outfit):
         spots = [(545, 340), (500, 345)] + ([(320, 240), (305, 290)] if outfit == 'rags' else [])
@@ -98,7 +152,7 @@ class Apartment:
                 world.fill((190, 200, 215), (fx - 2, fy - 1, 2, 1))
                 world.fill((190, 200, 215), (fx + 2, fy - 1, 2, 1))
 
-    def light(self, world):
+    def light(self, world, daylight=(1.0, (0, 0, 0, 0))):
         if self.gloom is None:
             self.gloom = pygame.Surface((640, 480), pygame.SRCALPHA)
             self.gloom.fill((20, 8, 24, 150))
@@ -107,7 +161,13 @@ class Apartment:
             self.gloom.blit(spot, spot.get_rect(center=(295, 285)))
             self.glow = _radial(95, (255, 215, 115), 105, 0)
             self.moon = _radial(190, (90, 120, 220), 56, 0)
+        strength, tint = daylight
+        self.gloom.set_alpha(int(255 * strength))
         world.blit(self.gloom, (0, 0))
+        if tint[3]:
+            wash = pygame.Surface((640, 480), pygame.SRCALPHA)
+            wash.fill(tint)
+            world.blit(wash, (0, 0))
         if self.flicker > 0 and int(self.t // 45) % 2:
             shade = pygame.Surface((640, 480), pygame.SRCALPHA)
             shade.fill((10, 4, 16, 40))

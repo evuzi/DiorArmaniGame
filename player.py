@@ -54,7 +54,7 @@ class Player:
             self.speech_t -= dt
             if self.speech_t <= 0:
                 self.speech = ''
-        if self.anim == 'idle' and not self.speech:
+        if self.anim == 'idle' and not self.speech and not self.game.shift and not self.game.visit:
             self.idle_talk -= dt
             if self.idle_talk < 0:
                 self.idle_talk = random.uniform(11000, 20000)
@@ -90,7 +90,7 @@ class Player:
             self.react('surprise', random.choice(data.POKE_LINES), 'poke')
 
     def draw(self, world):
-        sheet = assets.image('clothes/' + self.game.state['outfit'])
+        sheet = assets.image('clothes/' + ('store' if self.game.shift else self.game.state['outfit']))
         area = pygame.Rect(INDEX[self.frame()] * FRAME_W, 0, FRAME_W, FRAME_H)
         if self.game.state['sleeping']:
             world.blit(pygame.transform.rotate(sheet.subsurface(area), 90), (128, 234))

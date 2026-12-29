@@ -27,8 +27,9 @@ def _write(name, value):
 
 def fresh():
     return {'hunger': 35, 'mood': 70, 'energy': 80, 'coins': 60, 'day': 1, 'day_time': 0, 'outfit': 'bomber',
-            'owned': ['bomber', 'rags', 'pajama'], 'food': {}, 'items': {'soap': 1},
-            'games': {g: {'best': 0, 'plays': 0} for g in ('roach', 'catch', 'pairs')}, 'sleeping': False}
+            'owned': ['bomber', 'rags', 'pajama', 'store'], 'food': {'bread': 3}, 'items': {'soap': 1},
+            'games': {g: {'best': 0, 'plays': 0} for g in ('roach', 'catch', 'pairs', 'work')}, 'sleeping': False, 'raw_rats': 0,
+            'gena': {'full': 60, 'level': 1, 'xp': 0}}
 
 def _num(v, default, lo=0, hi=1e9):
     if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v:
@@ -45,6 +46,8 @@ def clean(s):
         d['coins'] = int(_num(s.get('coins'), d['coins']))
         d['day'] = int(_num(s.get('day'), 1, 1))
         d['day_time'] = _num(s.get('day_time'), 0)
+        if isinstance(s.get('food'), dict):
+            d['food'] = {}
         ids = [o['id'] for o in data.OUTFITS]
         d['owned'] += [i for i in s.get('owned', []) if i in ids and i not in d['owned']]
         if s.get('outfit') in d['owned']:
@@ -60,6 +63,10 @@ def clean(s):
             for k in v:
                 v[k] = int(_num(old.get(k), 0))
         d['sleeping'] = bool(s.get('sleeping'))
+        d['raw_rats'] = int(_num(s.get('raw_rats'), 0, 0, 999))
+        gena = s.get('gena') or {}
+        d['gena'] = {'full': int(_num(gena.get('full'), 60, 0, 100)), 'level': int(_num(gena.get('level'), 1, 1, 5)),
+                     'xp': int(_num(gena.get('xp'), 0, 0, 3))}
     except (TypeError, AttributeError, ValueError, OverflowError):
         return None
     return d
@@ -71,12 +78,14 @@ def store(state):
     return _write('save.json', state)
 
 def options():
-    o = {'music': True, 'sound': True, 'volume': 6, 'fullscreen': False}
+    o = {'music': True, 'sound': True, 'volume': 6, 'fullscreen': False, 'radio': 6, 'track': 0}
     saved = _read('options.json')
     if isinstance(saved, dict):
         for k in ('music', 'sound', 'fullscreen'):
             o[k] = bool(saved.get(k, o[k]))
         o['volume'] = int(_num(saved.get('volume'), 6, 0, 10))
+        o['radio'] = int(_num(saved.get('radio'), o['volume'], 0, 10))
+        o['track'] = int(_num(saved.get('track'), 0, 0, 1))
     return o
 
 def store_options(o):

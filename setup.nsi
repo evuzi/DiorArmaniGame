@@ -54,7 +54,7 @@ Section "Игра"
   WriteRegStr HKCU "${KEY}" "DisplayName" "${NAME}"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\VladDiorArmani.exe"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.9"
 SectionEnd
 
 Section "Uninstall"

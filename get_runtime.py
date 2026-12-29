@@ -8,8 +8,9 @@ def best(name,pred=lambda v:True):
     key=lambda kv:([int(x) if x.isdigit() else 0 for x in kv[1]['version'].replace('p','.').split('.')],kv[1].get('build_number',0),kv[1].get('timestamp',0),kv[0].endswith('.conda'))
     return max(c,key=key)
 want=[best('python',lambda v:v['version'].startswith('3.12.') and v['build'].endswith('cpython'))]
-for n in ['vc14_runtime','vcomp14','ucrt','libffi','bzip2','libzlib','liblzma','openssl','libexpat','libsqlite']:
+for n in ['vc14_runtime','vcomp14','ucrt','libffi','bzip2','libzlib','liblzma','libexpat','libsqlite']:
     want.append(best(n))
+want.append(best('openssl',lambda v:v['version'].startswith('3.')))   # _ssl из Python 3.12 собран с OpenSSL 3
 os.makedirs('env',exist_ok=True)
 for fn,m in want:
     data=urllib.request.urlopen(B+fn).read()

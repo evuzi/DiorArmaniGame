@@ -60,7 +60,7 @@ def stock(game, fid):
     game.state['food'][fid] = game.state['food'].get(fid, 0) + 1
     game.audio.play('coin')
     game.commit()
-    game.ui.toast(f['name'] + ' — в запасе')
+    game.ui.toast(f['name'] + ' — привезли, ищи в холодильнике')
     return True
 
 def buy(game, iid):
@@ -94,6 +94,18 @@ def use(game, iid):
     game.player.react(it['face'], it['line'], 'happy')
     return True
 
+def cook(game):
+    s = game.state
+    if s['raw_rats'] < 1 or not _free(game):
+        return False
+    s['raw_rats'] -= 1
+    s['food']['rat'] = s['food'].get('rat', 0) + 1
+    game.ui.close()
+    game.player.react('joy', 'Кляр шипит! Мишлен плачет.', 'happy')
+    game.ui.toast('Крыса в кляре — в инвентаре')
+    game.commit()
+    return True
+
 def _effects(f):
     parts = [f'голод −{f["hunger"]}']
     for key, name in (('mood', 'настр.'), ('energy', 'энерг.')):
@@ -105,18 +117,32 @@ def _card(icon, title, text, buttons, extra=''):
     return {'title': title, 'text': text, 'picture': assets.image('items/' + icon), 'buttons': buttons, 'extra': extra}
 
 def food_panel(game):
+    """Холодильник: только то, что есть дома."""
     cards = []
     for f in data.FOODS:
-        fid, rich = f['id'], game.state['coins'] >= f['price']
-        buttons = [(f'СЪЕСТЬ ЗА {f["price"]}' if f['price'] else 'СЪЕСТЬ', lambda i=fid: eat(game, i), rich, 'eat:' + fid)]
-        if f['price']:
-            buttons.append(('В ЗАПАС', lambda i=fid: stock(game, i), rich, 'stock:' + fid))
-        cards.append(_card('food_' + fid, f['name'], '' if f['price'] else 'Бесплатно и навсегда.', buttons, _effects(f)))
-    return 'Меню дня. Санэпидемстанция сюда не ходит.', cards
+        fid, n = f['id'], game.state['food'].get(f['id'], 0)
+        if n:
+            cards.append(_card('food_' + fid, f'{f["name"]} ×{n}', '', [('СЪЕСТЬ', lambda i=fid: eat(game, i, True), True, 'eat:' + fid)], _effects(f)))
+    if not cards:
+        cards.append(_card('ui_food', 'Пусто', 'Только тараканы. Закажи еду по телефону.',
+                           [('ОТКРЫТЬ ДОСТАВКУ', lambda: game.ui.open('delivery'), True, 'to_delivery')]))
+    return 'То, что есть дома.', cards
+
+def delivery_panel(game):
+    cards = []
+    for f in data.FOODS:
+        fid, price = f['id'], f['price']
+        label = f'ЗАКАЗАТЬ ЗА {price}' if price else 'ЗАКАЗАТЬ (0)'
+        cards.append(_card('food_' + fid, f['name'], f'Дома: {game.state["food"].get(fid, 0)}',
+                           [(label, lambda i=fid: stock(game, i), game.state['coins'] >= price, 'order:' + fid)], _effects(f)))
+    return 'Курьер боится заходить, но оставляет у двери.', cards
 
 def inventory_panel(game, tab):
     s, cards = game.state, []
     if tab == 'mine':
+        if s['raw_rats']:
+            cards.append(_card('item_rawrat', f'Крыса из «Дикси» ×{s["raw_rats"]}', 'Свежепойманная. Сырую не ест, он же не дикарь.',
+                               [('В КЛЯР!', lambda: cook(game), True, 'cook')]))
         for it in data.ITEMS:
             n = s['items'].get(it['id'])
             if n:

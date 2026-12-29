@@ -577,7 +577,70 @@ def o_bomber(a, P, expr, oy):  # фирменный лук Влада: стёг�
     head(a, CX, oy, expr)
     arms(a, P, bl, 1.0, (15,14,11), tex=mono, cuff=ramp('#000000','#0c0c10','#16161c','#282832'))
 
-OUTFITS = {'bomber':o_bomber,'rags':o_rags,'pajama':o_pajama,'dior':o_dior,'armani':o_armani,'dress':o_dress,
+def o_store(a, P, expr, oy):   # форма продавца: поло, синий жилет, фартук, кепка, бейдж
+    d = P.dy
+    polo = ramp('#4a4a58','#c4c8d4','#eef0f6','#ffffff')
+    vest = ramp('#0a1438','#1c3474','#2a4ca4','#4c74d0')
+    yel = ramp('#5a4004','#c89410','#f4c428','#ffe478')
+    trou = ramp('#0c0c10','#22222a','#32323c','#484854')
+    legs(a, trou, 102, (138,138), 14, 11, xs=(41,55), spread=2)
+    shoes(a, ramp('#000000','#141418','#26262e','#585866'), rgb('#000000'), xs=(37,59), y=140)
+    neck(a, d)
+    a.poly(torso_shape(d, 19, 15, 65, 106), polo)
+    for sx in (-1,1):
+        a.poly([(CX+sx*7,64+d),(CX+sx*18,69+d),(CX+sx*15,82+d),(CX+sx*16,106),(CX+sx*2,106),(CX+sx*2,88+d)], vest)
+        a.line([(CX+sx*7,66+d),(CX+sx*2,88+d),(CX+sx*2,104)], yel[2], 2)
+    a.poly([(41,63+d),(48,72+d),(44,75+d),(38,67+d)], polo); a.poly([(55,63+d),(48,72+d),(52,75+d),(58,67+d)], polo)
+    a.box((34,98,62,122), ramp('#0a1438','#162a60','#203c88','#3a5cb0'), rad=2)     # фартук
+    a.line([(33,99),(63,99)], yel[2], 2); a.box((40,106,56,115), vest); a.line([(48,106),(48,115)], vest[0])
+    a.line([(51,104),(53,112)], rgb('#e04040'), 2)                                   # ручка
+    a.box((53,79+d,64,87+d), ramp('#303038','#c8ccd4','#ffffff','#ffffff'))          # бейдж
+    a.line([(55,82+d),(62,82+d)], INK); a.line([(55,85+d),(59,85+d)], rgb('#8890a0'))
+    head(a, CX, oy, expr)
+    a.poly([(CX-20,oy-19),(CX-18,oy-32),(CX-6,oy-38),(CX+10,oy-37),(CX+20,oy-30),(CX+21,oy-19)], vest)
+    a.box((CX-22,oy-21,CX+25,oy-16), yel, rad=2)
+    a.ell((CX-4,oy-32,CX+5,oy-25), polo)
+    arms(a, P, polo, .42, (13,11,9))
+
+GSKIN = ramp('#143a14', '#3f8a34', '#62b446', '#8cd864')
+
+def o_green(a, P, expr, oy):    # новогодний костюм: зелёная пижама и зелёное лицо
+    global SKIN
+    d = P.dy
+    pj = ramp('#06300e','#2a8a3a','#40ac50','#68d070')
+    trim = ramp('#1a4a24','#a8e0a8','#d4f8d4','#ffffff')
+    tex = lambda x,y: rgb('#268236') if x % 6 == 0 else (rgb('#58c464') if x % 6 == 1 else None)   # полоска
+    legs(a, pj, 102, (137,137), 18, 17, tex=tex, spread=2)
+    for x in (37,59):
+        a.line([(x-9,135),(x+8,135)], trim[2], 2)
+        a.box((x-9,137,x+9,147), ramp('#04200a','#14602a','#1f8238','#3cac52'), rad=5)     # мягкие тапки
+        a.line([(x-5,139),(x+5,139)], trim[1])
+    skin, SKIN = SKIN, GSKIN
+    neck(a, d)
+    SKIN = skin
+    a.poly(torso_shape(d, 20, 18, 65, 110), pj, tex=tex)
+    a.line([(48,70+d),(48,108)], pj[1])
+    for y in (77,87,97): a.ell((46,y+d,50,y+4+d), trim)
+    a.poly([(41,64+d),(48,72+d),(45,77+d),(34,72+d),(35,66+d)], trim)
+    a.poly([(55,64+d),(48,72+d),(51,77+d),(62,72+d),(61,66+d)], trim)
+    a.box((53,82+d,63,92+d), pj); a.line([(53,84+d),(63,84+d)], trim[2])
+    # лицо в зелёной краске: рисуем голову отдельно и докрашиваем розовые детали
+    face = Art(W, H)
+    skin, SKIN = SKIN, GSKIN
+    head(face, CX, oy, expr)
+    SKIN = skin
+    swap = {rgb('#b98578'): rgb('#4e9a3c'), rgb('#e39a88'): rgb('#74c454'), rgb('#d0807a'): rgb('#5ca848'),
+            rgb('#c4706c'): rgb('#4c9440')}
+    for y in range(H):
+        for x in range(W):
+            p = face.px[x,y]
+            if p in swap: face.px[x,y] = swap[p]
+            elif p[3] == 255 and p[0] > 150 and p[0] > p[1] + 20 and p[1] > 90 and p[2] > 70:    # румянец
+                face.px[x,y] = GSKIN[2]
+    a.paste(face, 0, 0)
+    arms(a, P, pj, 1.0, (14,13,12), tex=tex, cuff=trim)
+
+OUTFITS = {'green':o_green,'store':o_store,'bomber':o_bomber,'rags':o_rags,'pajama':o_pajama,'dior':o_dior,'armani':o_armani,'dress':o_dress,
            'sport':o_sport,'vatnik':o_vatnik,'chicken':o_chicken,'knight':o_knight,'cosmo':o_cosmo}
 
 TOP = 14   # запас сверху под шапки и гребни
